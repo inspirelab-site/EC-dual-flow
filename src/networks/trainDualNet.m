@@ -1,4 +1,4 @@
-function [ccAvg, ccSqAvg, iter, incAvg] = trainDualNet(genNet, chnNet, obsNet, w, options)
+function [ccAvg, ccSqAvg, iter, incAvg] = trainDualNet(genNet, chnNet, obsNet, w, options, useAcceleration)
 %TRAINDUALNET Trains the DualNet models to estimate channel capacity.
 %
 %   [ccAvg, ccSqAvg, iter, incAvg] = trainDualNet(genNet, chnNet, obsNet, w, options) 
@@ -11,12 +11,21 @@ function [ccAvg, ccSqAvg, iter, incAvg] = trainDualNet(genNet, chnNet, obsNet, w
 %       obsNet - The observer network, a dlnetwork object.
 %       w - Residual noise signal, an array.
 %       options - Training options, a struct containing hyperparameters.
+%       useAcceleration - Optional logical enabling dlaccelerate (default false).
 %
 %   Output Arguments:
 %       ccAvg - Exponential moving average of the channel capacity, a scalar.
 %       ccSqAvg - Exponential moving avg. of the squared channel capacity, a scalar.
 %       iter - Total number of training iterations completed, a scalar.
 %       incAvg - Exponential moving average of the capacity increment, a scalar.
+
+    if nargin < 6, useAcceleration = false; end
+    gradFcn = @netGrad;
+    if useAcceleration
+        % Reuse the trace within this pair, never across different networks.
+        gradFcn = dlaccelerate(@netGrad);
+        clearCache(gradFcn);
+    end
 
     w = single(w); if canUseGPU, w = gpuArray(w); end 
     [C, ~, T] = size(genNet.Layers(2).Mask); B = options.MiniBatchSize; 
@@ -30,7 +39,7 @@ function [ccAvg, ccSqAvg, iter, incAvg] = trainDualNet(genNet, chnNet, obsNet, w
         z1 = randn(C, B, T, 'like', w); z1 = dlarray(z1, 'CBT'); 
         idx = randi(numel(w), size(z1), 'like', w); 
         w_idx = dlarray(w(idx), 'CBT');
-        [genGrad, obsGrad, hy, obsGrad_w, hw] = dlfeval(@netGrad, ...
+        [genGrad, obsGrad, hy, obsGrad_w, hw] = dlfeval(gradFcn, ...
             genNet, chnNet, obsNet, obsNet_w, z1, w_idx, options.RMS);
 
         cc = hy - hw;

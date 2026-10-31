@@ -1,4 +1,4 @@
-function [Nh, R_std, R_AICc, cap1, cap2] = nnls_vec(x, y, Nmax)
+function [Nh, R_std, R_AICc, cap1, cap2] = nnls_vec(x, y, Nmax, useAcceleration)
 %NNLS_VEC Calculates selected connectivity measures between two signals.
 %
 %   [Nh, R_std, R_AICc, cap1, cap2] = nnls_vec(x, y, Nmax) performs non-negative 
@@ -9,6 +9,7 @@ function [Nh, R_std, R_AICc, cap1, cap2] = nnls_vec(x, y, Nmax)
 %       x - The regressor signal, a column vector.
 %       y - The response signal, a column vector.
 %       Nmax - The maximum model order, a scalar.
+%       useAcceleration - Optional logical enabling dlaccelerate (default false).
 %
 %   Output Arguments:
 %       Nh - Model order selected by the AICc, a scalar.
@@ -17,6 +18,8 @@ function [Nh, R_std, R_AICc, cap1, cap2] = nnls_vec(x, y, Nmax)
 %       cap1 - Gaussian channel capacity in bits/sample, a scalar.
 %       cap2 - Distribution-aware channel capacity in bits/sample, a scalar.
 %---------------------------------------------------------------
+
+    if nargin < 4, useAcceleration = false; end
 
     Y = y(Nmax : end); numObs = length(Y);
     X = toeplitz(x(Nmax : end), x(Nmax : -1 : 1));
@@ -53,6 +56,6 @@ function [Nh, R_std, R_AICc, cap1, cap2] = nnls_vec(x, y, Nmax)
     end
     if Nh == 0, cap2 = nan; else
         w = Y - X(:, 1 : Nh) * b; 
-        cap2 = estimateCapacity(b, w); 
+        cap2 = estimateCapacity(b, w, useAcceleration);
     end
 end

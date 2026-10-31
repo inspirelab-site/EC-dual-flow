@@ -1,286 +1,167 @@
+<div align="center">
 
-# Distribution-Aware Channel Capacity for Effective Connectivity
+# Beyond Gaussian Assumptions
+### Distribution-Aware Channel Capacity for Effective Connectivity
+
+**Jianan Jian · Jacob Kang · Nurahmed Multezem · Benjamin Li · Nan Xu**
+
+[![arXiv](https://img.shields.io/badge/arXiv-2609.32774-b31b1b.svg)](https://arxiv.org/abs/2609.32774)
+[![MATLAB](https://img.shields.io/badge/MATLAB-R2025a-0076A8.svg)](#requirements)
+[![License: MIT](https://img.shields.io/badge/License-MIT-687687.svg)](LICENSE)
+
+[Paper](https://arxiv.org/abs/2609.32774) · [Overview](#overview) · [Installation](#installation) · [Quick demo](#quick-demo) · [Code](#repository-structure) · [Citation](#citation)
+
+</div>
 
 MATLAB implementation of **distribution-aware channel capacity for effective-connectivity estimation** from multivariate brain time series.
 
-The method models each directed interaction as a finite-impulse-response (FIR) communication channel and estimates its information-carrying capacity while retaining the empirical distribution of fitted residual noise. A Dual-flow estimator jointly optimizes the admissible input distribution and estimates output entropy using normalizing flows.
-<img width="8512" height="2252" alt="image" src="https://github.com/user-attachments/assets/047eb72d-3912-42c1-9702-7ef2e97e5806" />
-
-The repository also includes Gaussian channel capacity and pairwise Granger causality for comparison.
-
----
-
 ## Overview
 
-Effective-connectivity estimation from brain-signal measurements often relies on Gaussian residual assumptions. This code estimates directed interactions using a finite-impulse-response channel model. The input is a multivariate time-series matrix:
+The method models each directed interaction as a finite-impulse-response (FIR) communication channel and estimates its information-carrying capacity while retaining the empirical distribution of fitted residual noise. A Dual-flow estimator jointly optimizes the admissible input distribution and estimates output entropy using normalizing flows.
 
-```matlab
-nTimepoints x nROI
-```
+<img width="8512" height="2252" alt="image" src="https://github.com/user-attachments/assets/047eb72d-3912-42c1-9702-7ef2e97e5806" />
 
-where each column is the time series of one ROI.
+The generator searches over inputs under a power constraint, while observer flows estimate output and residual entropy. Repeating the estimation for directed ROI pairs produces a capacity-weighted connectivity matrix.
 
----
+The repository also includes Gaussian channel capacity and pairwise Granger causality for comparison.
 
 ## Repository Structure
 
 ```text
-EC-dual-flow/
-├── README.md
-├── startup.m
-├── requirements.md
-├── src/
-│   ├── capacity/
-│   │   ├── nnls_mat.m
-│   │   ├── nnls_vec.m
-│   │   └── estimateCapacity.m
-│   ├── networks/
-│   │   ├── DualNet.m
-│   │   ├── CouplingLayer.m
-│   │   └── trainDualNet.m
-│   ├── baselines/
-│   │   └── granger_cause.m
-│   └── pipeline/
-│       └── estimate_effective_connectivity.m
-├── scripts/
-│   ├── run_demo.m
-│   ├── run_demo_legacy.m
-│   └── reproduce_results.m
-├── data/
-│   └── example_data.mat
-├── results/
-└── docs/
-    ├── data_format.md
-    └── troubleshooting.md
+startup.m                      Add source, data, and scripts to the MATLAB path
+scripts/run_demo_legacy.m      Two-ROI tutorial
+data/example_data.mat         Example time-series matrix
+src/capacity/                  Pairwise and sliding-window capacity estimation
+src/networks/                  DualNet architecture, coupling layers, and training
+src/baselines/granger_cause.m  Granger-causality baseline
 ```
-
----
 
 ## Requirements
 
-This code is written in MATLAB.
+Tested with **MATLAB R2025a** and the following toolboxes:
 
-Recommended environment:
-
-- MATLAB R2023b or newer
 - Deep Learning Toolbox
-- Statistics and Machine Learning Toolbox
 - Optimization Toolbox
+- Statistics and Machine Learning Toolbox
 - Parallel Computing Toolbox
 
-A GPU is recommended for the DualNet-based distribution-aware capacity estimator, but the code can also run on CPU for smaller examples.
-
-See `requirements.md` for additional notes.
-
----
+A supported NVIDIA GPU is recommended for DualNet training. The estimator also supports CPU execution for smaller examples.
 
 ## Installation
 
-Download or unzip the anonymized supplementary code package.
+Clone or download the repository:
 
-In MATLAB, move to the repository root and run:
-
-```matlab
-startup
+```bash
+git clone https://github.com/inspirelab-site/EC-dual-flow.git
+cd EC-dual-flow
 ```
-
-This adds the `src/` and `scripts/` folders to the MATLAB path.
-
-You can check that MATLAB can find the main functions by running:
-
-```matlab
-which nnls_mat
-which DualNet
-which granger_cause
-which estimate_effective_connectivity
-```
-
-You should see paths pointing to the corresponding files inside the anonymized code package.
-
----
-
-## Quick Demo
 
 From the repository root in MATLAB, run:
 
 ```matlab
 startup
-run_demo
 ```
 
-Alternatively, you can run the demo script directly:
+## Quick Demo
+
+From the repository root in MATLAB:
 
 ```matlab
-run('scripts/run_demo.m')
+startup
+run('scripts/run_demo_legacy.m')
 ```
 
-This runs the example pipeline using:
-
-```text
-data/example_data.mat
-```
-
-and saves the estimated effective-connectivity matrices to:
-
-```text
-results/EC_estimated.mat
-```
-
----
+The tutorial loads `data/example_data.mat` (100 time points, 2 ROIs), evaluates both directed pairs in one window, and prints the evaluation time for each pair. It saves `CC_gauss` (GCap in the paper), `CC_distn` (Dual-flow), and `GC` (Granger causality) to `scripts/EC_estimated.mat`.
 
 ## Input Data Format
 
-The input `.mat` file should contain a variable named `data`.
+Use a `.mat` file containing a variable named `data`, with shape:
 
-```matlab
-load('data/example_data.mat')
-size(data)
-```
-
-The expected format is:
-
-```matlab
+```text
 nTimepoints x nROI
 ```
 
-where:
-
-- rows are time points
-- columns are ROIs or channels
-
-For example, if the data contain 1200 time points and 100 ROIs:
-
-```matlab
-size(data)
-
-% ans =
-%        1200         100
-```
-
-For blind review, the included `example_data.mat` should be synthetic, anonymized, or otherwise non-identifying.
-
----
+Rows are time points; each column is one ROI or signal.
 
 ## Running on Your Own Data
 
-Prepare a `.mat` file containing a variable named `data`.
-
-Then run:
-
 ```matlab
 startup
+D = load('path/to/your_data.mat');
+S = D.data;
 
-params = struct();
-params.alpha = 0.05;     % significance level for GC
-params.max_lag = 4;      % maximum lag for Granger causality
-params.Nmax = 15;        % maximum FIR lag/order
-params.Lwin = inf;       % window length; use inf for whole time series
-params.Lovp = 0;         % window overlap
+Nmax = 15;               % maximum FIR model order
+Lwin = inf;              % use the whole time series
+Lovp = 0;                % window overlap
+useAcceleration = false;
+numWorkers = 2;
 
-results = estimate_effective_connectivity( ...
-    'path/to/your_data.mat', ...
-    'results/my_run', ...
-    params);
+[Nh, R_std, R_bic, CC_gauss, CC_distn, win_ind] = ...
+    nnls_mat(S, Lwin, Lovp, Nmax, useAcceleration, numWorkers);
 ```
 
-The output will be saved as:
+Use a finite `Lwin` and the desired overlap `Lovp` for sliding-window estimation.
 
-```text
-results/my_run/EC_estimated.mat
+## Acceleration
+
+One switch enables both `dlaccelerate` for the gradient computation and `parfor` for concurrent pair evaluation. Set these options in the tutorial or pass them to `nnls_mat`:
+
+```matlab
+useAcceleration = true; % false = local execution without dlaccelerate
+numWorkers = 2;         % number of concurrent workers; default is 2
 ```
 
----
+Four-argument calls to `nnls_mat` default to acceleration off. DualNet uses a training sequence length of **`T = 256`** in both modes; this is separate from the number of recorded time points or the analysis-window length.
+
+When enabled, the code creates a process pool with the requested worker count, replacing a pool of a different size or type. GPU workers share the GPU selected in the MATLAB client. The two-ROI tutorial has two directed pairs, so two workers cover all available pairs. CUDA MPS is not configured automatically.
+
+Each directed pair and window prints its elapsed time in seconds, including FIR fitting and DualNet training, excluding pool startup. Initialization and residual sampling are stochastic, so estimates can vary between runs.
 
 ## Output Variables
 
-The output `.mat` file contains:
+`nnls_mat` returns:
 
 | Variable | Description |
 |---|---|
-| `CC_gauss` | Gaussian channel-capacity estimates |
-| `CC_distn` | Empirical distribution-aware channel-capacity estimates |
-| `GC` | Pairwise Granger-causality baseline |
 | `Nh` | Selected FIR model order |
-| `R_std` | Standard correlation-related summary from the FIR fitting stage |
-| `R_bic` | BIC-based model-fit summary |
-| `params` | Parameters used for the run |
+| `R_std` | Simple correlation between source and target |
+| `R_bic` | Correlation between the fitted output and target; legacy variable name |
+| `CC_gauss` | Gaussian channel-capacity estimates (GCap in the paper) |
+| `CC_distn` | Distribution-aware channel-capacity estimates (Dual-flow in the paper) |
+| `win_ind` | Starting index of each window |
 
----
+Pairwise outputs have shape `nROI x nROI x nWindows`, with `NaN` on the diagonal. `win_ind` has shape `1 x 1 x nWindows`. A pair with no fitted channel (`Nh = 0`) has `CC_distn = NaN` and skips DualNet training.
+
+The tutorial additionally computes `GC`, the pairwise Granger-causality F-statistic. Its saved `.mat` file contains only `CC_gauss`, `CC_distn`, and `GC`; the other outputs remain in the MATLAB workspace.
 
 ## Direction Convention
 
-For Granger causality, this code uses the convention:
+For capacity matrices, entry `(i, j, t)` represents **ROI `i` -> ROI `j`** in window `t`.
+
+The tutorial stores Granger causality with the same source-to-target convention. Since `granger_cause(x, y, ...)` tests whether `y` Granger-causes `x`, it calls:
 
 ```matlab
-GC(source, target) = source -> target
+granger_cause(S(:, j), S(:, i), alpha, max_lag)
 ```
 
-The bundled `granger_cause(x, y, ...)` function tests whether `y` Granger-causes `x`.
-
-Therefore, the pipeline calls:
-
-```matlab
-granger_cause(S(:, target), S(:, source), ...)
-```
-
-to store the result as:
-
-```matlab
-GC(source, target)
-```
-
-The direction convention for the channel-capacity matrices follows the implementation in `nnls_mat.m`.
-
----
-
-## Reproducing Paper Results
-
-The full paper experiments may require external or restricted datasets. To preserve anonymity during review, identifying dataset paths, institutional storage links, and author-specific repository links are not included here.
-
-After obtaining and preprocessing the relevant datasets, edit the paths in:
-
-```text
-scripts/reproduce_results.m
-```
-
-Then run in MATLAB:
-
-```matlab
-startup
-reproduce_results
-```
-
-Suggested experiment organization:
-
-```text
-results/
-├── demo/
-├── hcp_motor/
-├── lfp_bold/
-└── calcium_fmri/
-```
-
-Large datasets and generated result files should not be committed directly to the anonymized code package. For review, use small synthetic or anonymized examples when possible.
-
----
 ## Notes on Pretrained Models
 
-No pretrained model is required for the current implementation.
+No pretrained model is required. DualNet is trained separately for each fitted channel and residual distribution.
 
-The DualNet estimator is trained as part of the capacity-estimation procedure for each fitted channel and residual distribution. If future versions include cached trained models or precomputed outputs, they should be released separately after de-anonymization.
+## Citation
 
----
-
-## Anonymous Citation Placeholder
-
-For blind review, identifying citation information is omitted.
+If you use this code or build on the method, please cite the [paper](https://arxiv.org/abs/2609.32774):
 
 ```bibtex
-@misc{anonymous2026distributionawarecc,
-  title  = {Beyond Gaussian Assumptions in Effective Connectivity: Distribution-Aware Channel Capacity with Adversarial Flows},
-  author = {Anonymous},
-  year   = {2026},
+@article{jian2026beyond,
+  title={Beyond Gaussian Assumptions: Distribution-Aware Channel Capacity for Effective Connectivity},
+  author={Jian, Jianan and Kang, Jacob and Multezem, Nurahmed and Li, Benjamin and Xu, Nan},
+  journal={arXiv preprint arXiv:2609.32774},
+  year={2026},
+  url={https://arxiv.org/abs/2609.32774}
 }
 ```
 
----
+## License
+
+The original project code is released under the [MIT License](LICENSE). The Granger-causality baseline by Chandler Lutz retains its original BSD 2-Clause terms; see [third-party notices](THIRD_PARTY_NOTICES.md).
